@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<section>
+  <h2>新建核对单</h2>
+  <form method="post" action="{{ url_for('create_case') }}">
+    <input type="text" name="name" placeholder="核对单名称（如：3 号货架豆种混装）" size="36">
+    <button type="submit">新建</button>
+  </form>
+</section>
+<section>
+  <h2>已有核对单</h2>
+  {% if cases %}
+  <table>
+    <tr><th>编号</th><th>名称</th><th>袋数</th><th>倒袋次数</th><th>补记条数</th><th>创建时间</th><th></th></tr>
+    {% for c in cases %}
+    <tr>
+      <td>{{ c.id }}</td>
+      <td style="text-align:left">{{ c.name }}</td>
+      <td>{{ c.bag_count }}</td>
+      <td>{{ c.op_count }}</td>
+      <td>{{ c.ms_count }}</td>
+      <td>{{ c.created_at }}</td>
+      <td><a class="btn" href="{{ url_for('case_page', cid=c.id) }}">打开</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">还没有核对单，先新建一个。</p>
+  {% endif %}
+</section>
+{% endblock %}

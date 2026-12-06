@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}豆种混装核对{% endblock %}</title>
+<style>
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f5f6f8;color:#222}
+  header{background:#2f6b3a;color:#fff;padding:12px 24px}
+  header a{color:#fff;text-decoration:none;font-weight:600;font-size:17px}
+  main{max-width:960px;margin:20px auto;padding:0 16px}
+  section{background:#fff;border:1px solid #e2e4e8;border-radius:8px;padding:16px 20px;margin-bottom:20px}
+  h2{font-size:17px;margin:0 0 12px}
+  table{border-collapse:collapse;width:100%;margin-top:10px}
+  th,td{border:1px solid #ddd;padding:6px 10px;text-align:center;font-size:14px}
+  th{background:#f0f2f5}
+  input[type=text],input[type=number],select{padding:5px 8px;border:1px solid #bbb;border-radius:4px;font-size:14px}
+  button,.btn{background:#2f6b3a;color:#fff;border:0;border-radius:4px;padding:7px 16px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
+  button.danger{background:#b03a2e}
+  .flash{padding:10px 14px;border-radius:6px;margin-bottom:10px;font-size:14px}
+  .flash.ok{background:#e2f4e5;border:1px solid #9ed3a7}
+  .flash.error{background:#fbe4e1;border:1px solid #e5a49d}
+  .ok-tag{color:#1e7a34;font-weight:700}
+  .bad-tag{color:#b03a2e;font-weight:700}
+  tr.release{background:#eaf7ec}
+  .muted{color:#777;font-size:13px}
+  .inline-form{display:inline}
+</style>
+</head>
+<body>
+<header><a href="{{ url_for('index') }}">🌱 种子交换站 · 豆种混装核对</a></header>
+<main>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="flash {{ cat }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}核对单 #{{ case.id }}{% endblock %}
+{% block content %}
+<section>
+  <h2>核对单 #{{ case.id }}：{{ case.name }}</h2>
+  <p class="muted">
+    创建时间：{{ case.created_at }}
+    <form class="inline-form" method="post" action="{{ url_for('reset_case', cid=case.id) }}"
+          onsubmit="return confirm('确定清空该核对单的全部记录？');">
+      <button class="danger" type="submit">清空重填</button>
+    </form>
+  </p>
+</section>
+
+<section>
+  <h2>一、袋子初始数据（最多 {{ max_bags }} 袋）</h2>
+  {% if locked %}
+    <p class="muted">已有倒袋或补记记录，初始数据已锁定。</p>
+    <table>
+      <tr><th>袋号</th><th>初始总粒数</th><th>初始错种数</th></tr>
+      {% for b in bag_rows %}
+      <tr><td>第{{ b.no }}袋</td><td>{{ b.total }}</td><td>{{ b.wrong }}</td></tr>
+      {% endfor %}
+    </table>
+  {% else %}
+  <form method="post" action="{{ url_for('save_bags', cid=case.id) }}">
+    <table>
+      <tr><th>袋号</th><th>初始总粒数</th><th>初始错种数</th></tr>
+      {% for i in range(1, max_bags + 1) %}
+      <tr>
+        <td>第{{ i }}袋</td>
+        <td><input type="number" name="total_{{ i }}" min="0"
+                   value="{{ prefill[i].total if prefill[i] else '' }}"></td>
+        <td><input type="number" name="wrong_{{ i }}" min="0"
+                   value="{{ prefill[i].wrong if prefill[i] else '' }}"></td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="muted">从第 1 袋开始连续填写，整行留空即忽略；错种数不能超过总粒数。</p>
+    <button type="submit">保存初始数据</button>
+  </form>
+  {% endif %}
+</section>
+
+<section>
+  <h2>二、倒袋登记（已登记 {{ ops|length }}/{{ max_ops }} 次）</h2>
+  {% if bags %}
+    {% if ops|length < max_ops %}
+    <form method="post" action="{{ url_for('add_op', cid=case.id) }}">
+      从
+      <select name="src">
+        {% for b in bag_rows %}<option value="{{ b.no }}">第{{ b.no }}袋</option>{% endfor %}
+      </select>
+      倒到
+      <select name="dst">
+        {% for b in bag_rows %}<option value="{{ b.no }}">第{{ b.no }}袋</option>{% endfor %}
+      </select>
+      ，倒 <input type="number" name="amount" min="1" required style="width:100px"> 粒
+      <button type="submit">登记</button>
+    </form>
+    {% else %}
+    <p class="muted">已达 {{ max_ops }} 次倒袋上限。</p>
+    {% endif %}
+    {% if ops %}
+    <table>
+      <tr><th>次序</th><th>从</th><th>到</th><th>粒数</th></tr>
+      {% for o in ops %}
+      <tr><td>第{{ loop.index }}次</td><td>第{{ o.src }}袋</td><td>第{{ o.dst }}袋</td><td>{{ o.amount }}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  {% else %}
+    <p class="muted">请先保存袋子初始数据。</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>三、补记清点结果</h2>
+  {% if bags %}
+  <form method="post" action="{{ url_for('add_measurement', cid=case.id) }}">
+    在
+    <select name="after_step">
+      <option value="0">初始（倒袋前）</option>
+      {% for k in range(1, ops|length + 1) %}
+      <option value="{{ k }}">第{{ k }}次倒袋后</option>
+      {% endfor %}
+    </select>
+    清点
+    <select name="bag">
+      {% for b in bag_rows %}<option value="{{ b.no }}">第{{ b.no }}袋</option>{% endfor %}
+    </select>
+    ，准确错种数 <input type="number" name="wrong" min="0" required style="width:100px"> 粒
+    <button type="submit">补记并重算</button>
+  </form>
+  <p class="muted">补记与已有记录相抵触时会被退回，原结果保持不变。</p>
+  {% if ms_view %}
+  <table>
+    <tr><th>#</th><th>时点</th><th>袋号</th><th>准确错种数</th><th>登记时间</th></tr>
+    {% for m in ms_view %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{% if m.step == 0 %}初始{% else %}第{{ m.step }}次倒袋后{% endif %}</td>
+      <td>第{{ m.bag }}袋</td>
+      <td>{{ m.wrong }}</td>
+      <td>{{ m.created_at }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% else %}
+    <p class="muted">请先保存袋子初始数据。</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>四、核对结果（按复查优先级排序）</h2>
+  {% if results %}
+  <table>
+    <tr><th>复查优先级</th><th>袋号</th><th>当前总粒数</th><th>错种下限</th><th>错种上限</th><th>结论</th></tr>
+    {% for r in results %}
+    <tr class="{{ 'release' if r.releasable else '' }}">
+      <td>{{ r.priority }}</td>
+      <td>第{{ r.bag }}袋</td>
+      <td>{{ r.total }}</td>
+      <td>{{ r.min_wrong }}</td>
+      <td>{{ r.max_wrong }}</td>
+      <td>
+        {% if r.releasable %}<span class="ok-tag">可放行</span>
+        {% else %}<span class="bad-tag">待复查</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted">规则：错种下限最高的袋优先复查，下限相同比上限；只有错种上限为 0 的袋才放行。</p>
+  {% else %}
+  <p class="muted">保存袋子初始数据后显示结果。</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_PATH: /app/data/app.db
+      SECRET_KEY: change-me-in-production
+    volumes:
+      - seedcheck-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  seedcheck-data:
