@@ -98,6 +98,26 @@ def test_measure_then_release(client):
     assert not by_bag[2]["releasable"]
 
 
+def test_measure_on_one_bag_releases_another(client):
+    """补记清点的是 2 号袋，却把 1 号袋的上限压到 0：别袋放行同样由整单核算决定。"""
+    cid = new_case(client, "清点别袋放行")
+    set_bags(client, cid, [(10, 5), (0, 0), (0, 0)])
+    add_op(client, cid, 1, 2, 6)
+    add_op(client, cid, 2, 3, 3)
+    before = {r["bag"]: r for r in results(client, cid)}
+    assert (before[1]["min_wrong"], before[1]["max_wrong"]) == (0, 4)
+    assert not before[1]["releasable"]
+    # 第1次倒袋后清点 2 号袋错种=5：第一次倒出全部 5 个错种。
+    r = measure(client, cid, 1, 2, 5)
+    assert "已补记" in r.get_data(as_text=True)
+    after = {r["bag"]: r for r in results(client, cid)}
+    assert (after[1]["min_wrong"], after[1]["max_wrong"]) == (0, 0)
+    assert after[1]["releasable"]            # 被放行的是未被清点的 1 号袋
+    assert (after[2]["min_wrong"], after[2]["max_wrong"]) == (2, 3)
+    assert (after[3]["min_wrong"], after[3]["max_wrong"]) == (2, 3)
+    assert [r["bag"] for r in results(client, cid)] == [2, 3, 1]
+
+
 def test_conflicting_measure_rejected(client):
     """冲突退回：与初始数据或已接受补记矛盾的补记被退回，原结果不变。"""
     cid = new_case(client, "冲突退回")

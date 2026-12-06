@@ -114,6 +114,9 @@
 
 <section>
   <h2>四、核对结果（按复查优先级排序）</h2>
+  {% if calc_error %}
+    <div class="flash error">整单记录互相矛盾，无法核算：{{ calc_error }}。原有记录与已放行结果仍可在上方查看。</div>
+  {% endif %}
   {% if results %}
   <table>
     <tr><th>复查优先级</th><th>袋号</th><th>当前总粒数</th><th>错种下限</th><th>错种上限</th><th>结论</th></tr>
@@ -122,8 +125,8 @@
       <td>{{ r.priority }}</td>
       <td>第{{ r.bag }}袋</td>
       <td>{{ r.total }}</td>
-      <td>{{ r.min_wrong }}</td>
-      <td>{{ r.max_wrong }}</td>
+      <td class="num">{{ r.min_wrong }}</td>
+      <td class="num">{{ r.max_wrong }}</td>
       <td>
         {% if r.releasable %}<span class="ok-tag">可放行</span>
         {% else %}<span class="bad-tag">待复查</span>{% endif %}
@@ -131,7 +134,14 @@
     </tr>
     {% endfor %}
   </table>
-  <p class="muted">规则：错种下限最高的袋优先复查，下限相同比上限；只有错种上限为 0 的袋才放行。</p>
+  <p class="muted">
+    规则：错种下限最高的袋优先复查，下限相同比上限（均降序）；只有错种上限为 0 的袋才放行。
+  </p>
+  <p class="muted">
+    本次核算由「袋 / 倒袋 / 清点」时间展开网络流（整数最大流，精确边界）完成：
+    整单约束只整理一遍，各袋上下限在同一份可行流上推导；
+    核算耗时 {{ '%.2f'|format(calc_ms) }} ms（求解器 {{ solver_id }}）。
+  </p>
   {% else %}
   <p class="muted">保存袋子初始数据后显示结果。</p>
   {% endif %}

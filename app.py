@@ -1,5 +1,6 @@
 """Flask 核对页：豆种混装后各袋错种数范围核对。"""
 import os
+import time
 
 from flask import (
     Flask,
@@ -13,7 +14,15 @@ from flask import (
 )
 
 import db as dbmod
-from solver import MAX_BAGS, MAX_OPS, Measurement, Model, Op, compute_results
+from solver import (
+    MAX_BAGS,
+    MAX_OPS,
+    SOLVER_ID,
+    Measurement,
+    Model,
+    Op,
+    compute_results,
+)
 
 
 def create_app():
@@ -85,7 +94,17 @@ def create_app():
     def case_page(cid):
         case, bags, ops, ms, ms_rows = load_case_or_404(cid)
         model = Model(bags, ops, ms) if bags else None
-        results = compute_results(model) if model else None
+        results = None
+        calc_ms = None
+        calc_error = None
+        if model is not None:
+            # 一次核算：整单约束在 Model 内只整理一遍，各袋上下限共用同一可行流。
+            t0 = time.perf_counter()
+            try:
+                results = compute_results(model)
+            except RuntimeError as exc:  # 正常写入路径已保证记录自洽，这里做兜底
+                calc_error = str(exc)
+            calc_ms = (time.perf_counter() - t0) * 1000
         locked = bool(ops) or bool(ms)
         prefill = {
             i: {"total": bags[i][0], "wrong": bags[i][1]} if i in bags else None
@@ -112,6 +131,9 @@ def create_app():
             ops=ops,
             ms_view=ms_view,
             results=results,
+            calc_ms=calc_ms,
+            calc_error=calc_error,
+            solver_id=SOLVER_ID,
             locked=locked,
             max_bags=MAX_BAGS,
             max_ops=MAX_OPS,
@@ -247,8 +269,35 @@ def create_app():
     @app.get("/case/<int:cid>/results.json")
     def results_json(cid):
         case, bags, ops, ms, _ = load_case_or_404(cid)
-        results = compute_results(Model(bags, ops, ms)) if bags else []
-        return jsonify({"case": cid, "results": results})
+        if not bags:
+            return jsonify(
+                {"case": cid, "solver": SOLVER_ID, "feasible": True, "results": []}
+            )
+        model = Model(bags, ops, ms)
+        t0 = time.perf_counter()
+        try:
+            results = compute_results(model)
+        except RuntimeError as exc:
+            # 记录互相矛盾时（正常补记入口已拦截）显式报告，而不是 500。
+            return jsonify(
+                {
+                    "case": cid,
+                    "solver": SOLVER_ID,
+                    "feasible": False,
+                    "error": str(exc),
+                    "results": [],
+                }
+            )
+        calc_ms = (time.perf_counter() - t0) * 1000
+        return jsonify(
+            {
+                "case": cid,
+                "solver": SOLVER_ID,
+                "feasible": True,
+                "compute_ms": round(calc_ms, 3),
+                "results": results,
+            }
+        )
 
     return app
 
